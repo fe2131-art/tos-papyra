@@ -1,0 +1,151 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # Upstream author image
+    # (lyfie/papyra on Docker
+    # Hub), version-pinned to
+    # v1.2.1 for amd64 and arm64
+    # (verified from the Docker
+    # Hub API), not latest. The
+    # image is bundled unmodified.
+    # Papyra is GPL-3.0 licensed
+    # (upstream LICENSE bundled
+    # verbatim as upstream-
+    # LICENSE.txt), and the name
+    # is a trademark of its owner
+    # (see the .lang, disclosed in
+    # all 26 languages). It is a
+    # self-hosted Markdown notes
+    # and journal app in one
+    # container: notes are plain
+    # Markdown files and the
+    # embedded SQLite database
+    # needs no external database
+    # server (verified live).
+    image: lyfie/papyra:v1.2.1
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # The app data folder's data
+    # subfolder is mounted at
+    # /data and holds everything:
+    # each user's notes as
+    # Markdown files under users/,
+    # plus .papyra/ with the
+    # SQLite database, search
+    # index, logs and data-
+    # protection keys. An empty
+    # folder is safe: first start
+    # creates the layout (verified
+    # live), and notes and the
+    # account survive a restart
+    # (verified live). Privacy:
+    # notes, accounts, keys and
+    # logs stay in the app data
+    # folder, and deleting that
+    # folder deletes them; treat
+    # .papyra/keys as sensitive
+    # and back the whole folder
+    # up.
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/data
+    # Web UI port only:
+    # http://<NAS>:18599/ (8080
+    # inside the container). There
+    # is no default account or
+    # password and public
+    # registration does not exist
+    # (verified live: the register
+    # endpoint answers 404). On
+    # first opening, create the
+    # first account immediately:
+    # it becomes the
+    # administrator, later setup
+    # attempts are refused
+    # (verified live: 409), and
+    # further users are created or
+    # invited by the administrator
+    # only. IMPORTANT: an
+    # authenticator app (TOTP) is
+    # compulsory for the first
+    # administrator and for later
+    # sign-ins (verified live), so
+    # have one ready during setup
+    # and keep its secret safe. PA
+    # PYRA_ALLOW_INSECURE_COOKIES=
+    # true below is required for
+    # sign-in over plain HTTP on a
+    # LAN address (verified live);
+    # the connection is plain
+    # HTTP, so use it only on a
+    # trusted LAN and never expose
+    # it to the internet (see the
+    # .lang, disclosed in all 26
+    # languages). Passkeys need a
+    # secure context and may not
+    # work over plain HTTP.
+    ports:
+      - "18599:8080"
+    # No secret is written in this
+    # file. Third-party API
+    # disclosure: this package
+    # sets PAPYRA_UPDATE_CHECK_ENA
+    # BLED=false, so the upstream
+    # daily GitHub version check
+    # is off, and by default no
+    # external service is
+    # contacted and no analytics
+    # or telemetry is sent
+    # (verified live: no such
+    # traffic in the log). Single
+    # sign-on (OIDC), SMTP e-mail,
+    # ntfy, Discord and Telegram
+    # notifications, webhooks and
+    # git backup are off or unset
+    # by default and only connect
+    # to providers an
+    # administrator configures.
+    # The optional local AI
+    # features are off by default.
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - PUID=1000
+      - PGID=1000
+      - PAPYRA_ALLOW_INSECURE_COOKIES=true
+      - PAPYRA_UPDATE_CHECK_ENABLED=false
+    # user: "0:0" is DELIBERATE
+    # for the upstream entrypoint
+    # only: it creates or realigns
+    # the papyra user, hands /data
+    # to uid/gid 1000 and drops to
+    # that unprivileged user with
+    # su-exec; the server itself
+    # runs as uid 1000. This root
+    # exemption is disclosed in
+    # the .lang in all 26
+    # languages.
+    user: "0:0"
+    stop_grace_period: 30s
+    # Healthcheck: the /health
+    # endpoint must answer on
+    # loopback. The image ships
+    # wget (verified live: exit 0
+    # on /health, exit 1 on a 404
+    # path) and upstream defines
+    # the same probe. Proxy
+    # variables are unset first so
+    # the probe always goes
+    # directly to loopback. The
+    # server answers within a few
+    # seconds (verified live).
+    healthcheck:
+      test: ["CMD-SHELL", "unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY; wget -qO- http://127.0.0.1:8080/health >/dev/null"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+x-app-meta:
+  web:
+    port: 18599
+    protocol: http
