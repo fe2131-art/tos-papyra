@@ -113,18 +113,24 @@ services:
       - PGID=1000
       - PAPYRA_ALLOW_INSECURE_COOKIES=true
       - PAPYRA_UPDATE_CHECK_ENABLED=false
-    # user: "0:0" is DELIBERATE
-    # for the upstream entrypoint
-    # only: it creates or realigns
-    # the papyra user, hands /data
-    # to uid/gid 1000 and drops to
-    # that unprivileged user with
-    # su-exec; the server itself
-    # runs as uid 1000. This root
-    # exemption is disclosed in
-    # the .lang in all 26
-    # languages.
-    user: "0:0"
+    # Non-root (V1 rectification):
+    # the upstream entrypoint
+    # needs root (it creates or
+    # realigns the papyra user,
+    # chowns /data and drops
+    # with su-exec), so this
+    # package runs the server
+    # directly as uid 1000
+    # instead: the installer
+    # gives /data to uid 1000.
+    user: "1000:1000"
+    # The upstream entrypoint is
+    # bypassed: it only ensured
+    # the papyra user, handed
+    # /data to uid 1000 and
+    # dropped privileges before
+    # running this same command.
+    entrypoint: ["dotnet", "Papyra.Api.dll"]
     stop_grace_period: 30s
     # Healthcheck: the /health
     # endpoint must answer on
